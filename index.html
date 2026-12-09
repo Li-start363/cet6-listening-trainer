@@ -25,6 +25,8 @@
   .player{display:flex;align-items:center;gap:8px;flex:1;min-width:320px}
   .pbtn{border:1px solid var(--ink);background:var(--ink);color:#fff;border-radius:8px;padding:4px 13px;font-size:13px;cursor:pointer;white-space:nowrap}
   .pbtn.ghost{background:#fff;color:var(--ink)}
+  .wd{cursor:pointer}
+  .wd.mk{color:var(--red);background:var(--red-bg);border-radius:3px;padding:0 1px;font-weight:600}
   .pbtn:hover{opacity:.88}
   #seek{flex:1;min-width:120px;accent-color:var(--red)}
   .tcode{font-variant-numeric:tabular-nums;font-size:12.5px;color:var(--sub);white-space:nowrap}
@@ -57,7 +59,7 @@
   .opt.correct{background:var(--red-bg);box-shadow:inset 0 0 0 1.5px var(--red);color:var(--red);font-weight:600}
   .opt.correct .lt{background:var(--red);color:#fff;border-color:var(--red)}
   .opt.wrong::after{content:"✗";color:var(--red);font-weight:700;margin-left:auto}
-  .lt{flex:none;width:20px;height:20px;border:1px solid var(--line);border-radius:6px;font-size:12px;display:flex;align-items:center;justify-content:center;margin-top:2px;background:#fff}
+  .lt{flex:none;width:20px;height:20px;border:1px solid var(--line);border-radius:6px;font-size:12px;display:flex;align-items:center;justify-content:center;margin-top:2px;background:#fff;cursor:pointer}
   .opt .tx{flex:1}
   .opt .en{font-size:14px}
   .opt .zh2{display:none;color:var(--sub);font-size:12.5px;margin-top:1px}
@@ -139,6 +141,7 @@
 <footer>
   用法:双击 index.html 即可用;若个别浏览器限制本地音频跳转,在本目录跑 <b>python3 serve.py</b> 再打开 http://127.0.0.1:8611/ 。
   快捷键:空格=播放/暂停,←→=快退/快进 5 秒,Esc=关弹窗。
+  预读标记:点题干/选项里的单词即标红(再点取消;切换套次保留,刷新页面清空);要选答案点选项字母 A/B/C/D。
   数据来源:真题 PDF 经 OCR 抽取的原文/题干选项/答案/解析 + 《听力方法卡 2026-11-30》逐题表;
   音频时间轴由 whisper 词级时间戳与原文 5-gram 锚点对齐得到(证据句时间抽查与音频一致)。
   ⚠️ 时间轴为自动对齐结果,个别句子可能有 ±1 秒漂移;选项级 ▶ 的四种定位精度见按钮文字(答案句 / 陷阱词出处句·出处句 / 录音未提及 / 本题段核对)。
@@ -152,7 +155,7 @@
   const $ = (s,el)=> (el||document).querySelector(s);
   const fmt = t => { t=Math.max(0,Math.floor(t||0)); const m=Math.floor(t/60), s=t%60; return m+":"+String(s).padStart(2,"0"); };
 
-  const state = { si:0, stopAt:null, stopLabel:"", follow:true, picked:{}, dragging:false };
+  const state = { si:0, stopAt:null, stopLabel:"", follow:true, picked:{}, dragging:false, marked:new Set() };
   const audio = new Audio();
   audio.preload = "metadata";
   window.__au = audio;  // 供调试/自动化检查
@@ -206,6 +209,15 @@
     state.stopAt=b||null;
     state.stopLabel=label||"";
     setSegTag(label?("▶ "+label+" "+fmt(a)+"–"+fmt(b)):"");
+    audio.play();
+  }
+  // —— 从某处起连续播放(点原文句/题干行用,不在句尾停) ——
+  function playFrom(a,label){
+    if(a==null) return;
+    audio.currentTime=a;
+    state.stopAt=null;
+    state.stopLabel="";
+    setSegTag(label?("▶ "+label+" "+fmt(a)+" 起连续播放"):"");
     audio.play();
   }
   audio.addEventListener("timeupdate", ()=>{
@@ -271,6 +283,7 @@
         </div>
       </div>`;
     const obox=c.querySelector(".opts");
+    makeMarkable(c.querySelector(".stem .en"), state.si+":"+q.n+":stem");
     ["A","B","C","D"].forEach(L=>{
       const o=q.op[L]||""; const os=q.oseg&&q.oseg[L];
       const row=document.createElement("div");
@@ -278,8 +291,10 @@
       const en=(q.opEn&&q.opEn[L])||"";
       row.innerHTML=`<div class="lt">${L}</div><div class="tx">${en?`<div class="en">${esc(en)}</div><div class="zh2">${esc(o)}</div>`:`<div class="en">${esc(o)}</div>`}</div>
         <button class="pmini" title="${esc(os?os.l:"")}">${os&&os.seg?"▶":"▶"} ${esc(os?os.l:"本题段")}${os&&os.seg?" "+fmt(os.seg[0]):""}</button>`;
+      row.querySelector(".lt").title = "点这里选答案";
       row.onclick=e=>{
         if(e.target.classList.contains("pmini")) return;
+        if(!e.target.closest(".lt")) return;
         const key=q.n; state.picked[key]=state.picked[key]===L?null:L;
         [...obox.children].forEach(r=>r.classList.toggle("picked", r.dataset.letter===state.picked[key]));
         c.classList.add("revealed");
@@ -289,6 +304,7 @@
         e.stopPropagation();
         if(os&&os.seg) playSeg(os.seg[0],os.seg[1],`Q${q.n}·${L} ${os.l}`);
       };
+      makeMarkable(row.querySelector(".en"), state.si+":"+q.n+":"+L);
       obox.appendChild(row);
     });
     c.querySelector(".reveal").onclick=()=>{ c.classList.add("revealed"); markResult(c,q); };
@@ -314,7 +330,7 @@
   function renderTranscript(s){
     const box=$("#colT"); box.innerHTML="";
     box.insertAdjacentHTML("beforeend",
-      `<div class="hint">点句子 = 从这句开始放;播放时正在读的句子标红。<span style="color:#a08a00">黄底 Q 徽章</span>=该句是某题答案句。</div>`);
+      `<div class="hint">点句子/题干行 = 从该处起连续播放;播放时正在读的句子标红。<span style="color:#a08a00">黄底 Q 徽章</span>=该句是某题答案句。</div>`);
     s.pieces.forEach((p,pi)=>{
       const h=document.createElement("div");
       h.className="piece-h";
@@ -329,7 +345,7 @@
         d.onclick=e=>{
           const qb=e.target.closest(".qbadge");
           if(qb){ const el=document.getElementById("q-"+qb.dataset.q); if(el){ el.scrollIntoView({behavior:"smooth",block:"center"}); el.classList.add("flash"); setTimeout(()=>el.classList.remove("flash"),1300);} return; }
-          playSeg(st.s,(st.e||st.s+2)+0.1,"原文句");
+          playFrom(st.s,"原文句");
         };
         box.appendChild(d);
       });
@@ -345,7 +361,7 @@
           d.dataset.s=r.s; d.dataset.e=r.e;
           d.innerHTML=`<span class="rq">Q${r.n} 题干朗读${r.est?"·估位":""}</span>${esc(r.t)}`;
         }
-        d.onclick=()=>{ if(r.s!=null) playSeg(r.s,(r.e||r.s+5)+0.15,`Q${r.n||""} 题干朗读`); };
+        d.onclick=()=>{ if(r.s!=null) playFrom(r.s, r.k==="qhead" ? "原文" : `Q${r.n||""} 题干朗读`); };
         box.appendChild(d);
       });
     });
@@ -390,6 +406,27 @@
   });
 
   function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+  // —— 预读标记:标记模式下点单词 → 变红,再点取消 ——
+  function makeMarkable(el, base){
+    if(!el) return;
+    const text=el.textContent;
+    let i=0;
+    el.innerHTML=text.split(/(\s+)/).map(tok=>{
+      if(!tok) return "";
+      if(!/[A-Za-z]/.test(tok)) return esc(tok);
+      const k=base+":"+(i++);
+      return `<span class="wd${state.marked.has(k)?" mk":""}" data-k="${k}">${esc(tok)}</span>`;
+    }).join("");
+    el.querySelectorAll(".wd").forEach(w=>{
+      w.addEventListener("click", e=>{
+        e.stopPropagation();
+        const k=w.dataset.k;
+        if(state.marked.has(k)){ state.marked.delete(k); w.classList.remove("mk"); }
+        else { state.marked.add(k); w.classList.add("mk"); }
+      });
+    });
+  }
 
   function renderMethodCard(mc){
     return `<p><b>${esc(mc.one_liner)}</b></p>
