@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>六级听力特训台</title>
+<link rel="icon" href="data:,">
+<style>
+  :root{
+    --red:#d5231f; --red-bg:#ffe8e6; --red-line:#f3b0ab;
+    --blue:#1a56c4; --ink:#1c1c1e; --sub:#6b6b70; --line:#e3e3e0;
+    --bg:#faf9f7; --card:#ffffff; --green:#0a7d43;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.65}
+  header{position:sticky;top:0;z-index:30;background:#fff;border-bottom:1px solid var(--line);box-shadow:0 1px 6px rgba(0,0,0,.05)}
+  .hrow{display:flex;align-items:center;gap:12px;padding:8px 16px;flex-wrap:wrap}
+  .brand{font-size:17px;font-weight:700;white-space:nowrap}
+  .brand small{font-weight:400;color:var(--sub);font-size:12px;margin-left:6px}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap}
+  .tab{border:1px solid var(--line);background:#fff;border-radius:14px;padding:3px 11px;font-size:12.5px;cursor:pointer;white-space:nowrap}
+  .tab:hover{border-color:#c9c9c5}
+  .tab.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .player{display:flex;align-items:center;gap:8px;flex:1;min-width:320px}
+  .pbtn{border:1px solid var(--ink);background:var(--ink);color:#fff;border-radius:8px;padding:4px 13px;font-size:13px;cursor:pointer;white-space:nowrap}
+  .pbtn.ghost{background:#fff;color:var(--ink)}
+  .pbtn:hover{opacity:.88}
+  #seek{flex:1;min-width:120px;accent-color:var(--red)}
+  .tcode{font-variant-numeric:tabular-nums;font-size:12.5px;color:var(--sub);white-space:nowrap}
+  .segtag{font-size:11.5px;background:var(--red-bg);color:var(--red);border:1px solid var(--red-line);border-radius:10px;padding:1px 8px;display:none}
+  .segtag.show{display:inline-block}
+  select{border:1px solid var(--line);border-radius:8px;padding:3px 6px;font-size:12.5px;background:#fff}
+  .wrap{display:flex;gap:16px;padding:16px;align-items:flex-start;max-width:1500px;margin:0 auto}
+  .col-q{flex:1;min-width:0}
+  .col-t{width:440px;flex:none;position:sticky;top:96px;max-height:calc(100vh - 112px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+  .col-t.hide{display:none}
+  .piece-h{font-weight:700;font-size:14.5px;margin:14px 0 6px;padding-left:8px;border-left:4px solid var(--ink)}
+  .piece-h .sec{color:var(--sub);font-weight:400;font-size:12px;margin-left:8px}
+  .sent{padding:2px 6px;border-radius:6px;cursor:pointer}
+  .sent:hover{background:#f1f0ec}
+  .sent.now{background:var(--red-bg);color:var(--red);font-weight:600;box-shadow:inset 0 0 0 1px var(--red-line)}
+  .sent .sp{color:var(--sub);font-size:11.5px;margin-right:4px}
+  .qbadge{display:inline-block;font-size:10.5px;color:var(--blue);border:1px solid #c3d3f5;background:#eef3ff;border-radius:8px;padding:0 5px;margin-left:4px;cursor:pointer;vertical-align:1px}
+  .qcard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 14px}
+  .qhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+  .qnum{font-weight:700;font-size:15px}
+  .chip{font-size:11.5px;border:1px solid var(--line);border-radius:10px;padding:1px 8px;color:var(--sub)}
+  .chip.k{border-color:#c8d6c2;background:#f2f7ef;color:#2c6b2f}
+  .stem{margin:2px 0 2px}
+  .stem .en{font-size:14.5px}
+  .stem .zh{color:var(--sub);font-size:13px}
+  .opts{margin:8px 0 4px}
+  .opt{display:flex;align-items:flex-start;gap:8px;border:1px solid transparent;border-radius:9px;padding:5px 8px;cursor:pointer}
+  .opt:hover{background:#f5f4f1}
+  .opt.picked{background:#eef3ff;box-shadow:inset 0 0 0 1px #c3d3f5}
+  .opt.correct{background:var(--red-bg);box-shadow:inset 0 0 0 1.5px var(--red);color:var(--red);font-weight:600}
+  .opt.correct .lt{background:var(--red);color:#fff;border-color:var(--red)}
+  .opt.wrong::after{content:"✗";color:var(--red);font-weight:700;margin-left:auto}
+  .lt{flex:none;width:20px;height:20px;border:1px solid var(--line);border-radius:6px;font-size:12px;display:flex;align-items:center;justify-content:center;margin-top:2px;background:#fff}
+  .opt .tx{flex:1}
+  .opt .en{font-size:14px}
+  .opt .zh2{display:none;color:var(--sub);font-size:12.5px;margin-top:1px}
+  .qcard.revealed .opt .zh2{display:block}
+  .sent.qread{background:#f6f4ee;border-left:3px solid #d9c9a3;margin:2px 0}
+  .sent.qread.now{background:var(--red-bg)}
+  .sent.qhead{color:var(--sub);font-style:italic;font-size:12.5px}
+  .rq{font-size:10.5px;color:#7a4a00;border:1px solid #e3d5b5;background:#fbf6ea;border-radius:8px;padding:0 5px;margin-right:5px;cursor:pointer}
+  .pmini{flex:none;border:1px solid var(--line);background:#fff;border-radius:7px;font-size:11px;padding:1px 7px;cursor:pointer;color:var(--sub);margin-top:1px;white-space:nowrap}
+  .pmini:hover{border-color:var(--ink);color:var(--ink)}
+  .qbtns{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 2px}
+  .reveal{border:1px solid var(--ink);background:#fff;border-radius:8px;padding:3px 12px;font-size:12.5px;cursor:pointer}
+  .reveal:hover{background:var(--ink);color:#fff}
+  .ansbox{display:none;margin-top:8px;border-top:1px dashed var(--line);padding-top:8px}
+  .qcard.revealed .ansbox{display:block}
+  .ansline{font-size:13.5px;font-weight:700;color:var(--red);margin-bottom:4px}
+  .ana{font-size:13px;background:#fbfaf7;border:1px solid var(--line);border-radius:9px;padding:8px 10px;white-space:pre-wrap}
+  .method{margin-top:8px;font-size:12.8px}
+  .mrow{display:flex;gap:8px;margin:4px 0}
+  .mrow .mk{flex:none;width:150px;font-weight:700;color:#7a4a00}
+  .mrow .mv{flex:1;color:#3b3b3b}
+  .mt{font-weight:700;font-size:13px;margin:8px 0 2px;color:var(--ink)}
+  .evline{margin-top:6px;font-size:12.5px;color:var(--sub)}
+  .evline b{color:var(--ink)}
+  .hint{font-size:12px;color:var(--sub);margin:2px 0 10px}
+  .modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:50;align-items:center;justify-content:center;padding:20px}
+  .modal.show{display:flex}
+  .mbox{background:#fff;border-radius:14px;max-width:720px;width:100%;max-height:86vh;overflow:auto;padding:18px 22px}
+  .mbox h2{margin:0 0 6px;font-size:17px}
+  .mbox h3{font-size:14px;margin:14px 0 4px}
+  .mbox li{margin:3px 0}
+  .close{float:right;border:1px solid var(--line);background:#fff;border-radius:8px;padding:2px 10px;cursor:pointer}
+  footer{padding:10px 16px 30px;color:var(--sub);font-size:12px;max-width:1500px;margin:0 auto}
+  .flash{animation:fl 1.2s ease}
+  @keyframes fl{0%{box-shadow:0 0 0 3px #ffd34d}100%{box-shadow:none}}
+  .grp{margin:18px 0 6px;font-size:13px;font-weight:700;color:var(--sub);letter-spacing:.4px}
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow">
+    <div class="brand">六级听力特训台<small id="subtitle"></small></div>
+    <div class="tabs" id="tabs"></div>
+  </div>
+  <div class="hrow">
+    <div class="player">
+      <button class="pbtn" id="btnPlay">▶ 整套播放</button>
+      <span class="segtag" id="segtag"></span>
+      <input type="range" id="seek" min="0" max="1000" value="0">
+      <span class="tcode"><span id="tCur">0:00</span> / <span id="tDur">0:00</span></span>
+      <select id="rate">
+        <option value="0.75">0.75×</option>
+        <option value="1" selected>1.0×</option>
+        <option value="1.25">1.25×</option>
+        <option value="1.5">1.5×</option>
+        <option value="2">2.0×</option>
+      </select>
+      <button class="pbtn ghost" id="btnTranscript">原文</button>
+      <button class="pbtn ghost" id="btnFollow">跟随滚动:开</button>
+      <button class="pbtn ghost" id="btnMethod">方法卡</button>
+      <button class="pbtn ghost" id="btnRevealAll">全显答案</button>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="col-q" id="colQ"></div>
+  <div class="col-t" id="colT"></div>
+</div>
+
+<div class="modal" id="modal">
+  <div class="mbox">
+    <button class="close" id="btnClose">关闭</button>
+    <h2>听力方法卡(打法总纲)</h2>
+    <div id="mcard"></div>
+  </div>
+</div>
+
+<footer>
+  用法:双击 index.html 即可用;若个别浏览器限制本地音频跳转,在本目录跑 <b>python3 serve.py</b> 再打开 http://127.0.0.1:8611/ 。
+  快捷键:空格=播放/暂停,←→=快退/快进 5 秒,Esc=关弹窗。
+  数据来源:真题 PDF 经 OCR 抽取的原文/题干选项/答案/解析 + 《听力方法卡 2026-11-30》逐题表;
+  音频时间轴由 whisper 词级时间戳与原文 5-gram 锚点对齐得到(证据句时间抽查与音频一致)。
+  ⚠️ 时间轴为自动对齐结果,个别句子可能有 ±1 秒漂移;选项级 ▶ 的四种定位精度见按钮文字(答案句 / 陷阱词出处句·出处句 / 录音未提及 / 本题段核对)。
+  ⚠️ 选项英文是**按中文解析回译**的(原解析书只给中文选项,原卷英文选项不在本地材料里),用于预读练手;中文原选项在点「看答案」后显示。
+</footer>
+
+<script src="data.js"></script>
+<script>
+(function(){
+  const D = window.CET6_DATA;
+  const $ = (s,el)=> (el||document).querySelector(s);
+  const fmt = t => { t=Math.max(0,Math.floor(t||0)); const m=Math.floor(t/60), s=t%60; return m+":"+String(s).padStart(2,"0"); };
+
+  const state = { si:0, stopAt:null, stopLabel:"", follow:true, picked:{}, dragging:false };
+  const audio = new Audio();
+  audio.preload = "metadata";
+  window.__au = audio;  // 供调试/自动化检查
+
+  // —— 头部 ——
+  $("#subtitle").textContent = D.meta.subtitle;
+  const tabs = $("#tabs");
+  D.sets.forEach((s,i)=>{
+    const b=document.createElement("button");
+    b.className="tab"+(i===0?" on":""); b.textContent=s.title.replace("六级听力 ","");
+    b.onclick=()=>{ loadSet(i); };
+    tabs.appendChild(b);
+  });
+  $("#mcard").innerHTML = renderMethodCard(D.meta.method_card);
+  $("#btnMethod").onclick = ()=> $("#modal").classList.add("show");
+  $("#btnClose").onclick = ()=> $("#modal").classList.remove("show");
+  $("#modal").onclick = e => { if(e.target.id==="modal") $("#modal").classList.remove("show"); };
+  $("#btnTranscript").onclick = ()=>{
+    const t=$("#colT"); t.classList.toggle("hide");
+    $("#btnTranscript").textContent = t.classList.contains("hide") ? "原文(关)" : "原文";
+  };
+  $("#btnFollow").onclick = ()=>{
+    state.follow=!state.follow;
+    $("#btnFollow").textContent = "跟随滚动:"+(state.follow?"开":"关");
+  };
+  $("#btnRevealAll").onclick = ()=>{
+    document.querySelectorAll(".qcard").forEach(c=>c.classList.add("revealed"));
+  };
+  $("#rate").onchange = e => audio.playbackRate = parseFloat(e.target.value);
+  $("#btnPlay").onclick = ()=>{
+    if(audio.paused){ state.stopAt=null; setSegTag(""); audio.play(); $("#btnPlay").textContent="⏸ 暂停"; }
+    else { audio.pause(); $("#btnPlay").textContent="▶ 整套播放"; }
+  };
+  audio.addEventListener("play", ()=> $("#btnPlay").textContent="⏸ 暂停");
+  audio.addEventListener("pause", ()=> $("#btnPlay").textContent="▶ 整套播放");
+  $("#seek").addEventListener("input", e=>{
+    if(!audio.duration) return;
+    audio.currentTime = (e.target.value/1000)*audio.duration;
+    state.stopAt=null; setSegTag("");
+  });
+
+  function setSegTag(txt){
+    const el=$("#segtag");
+    if(txt){ el.textContent=txt; el.classList.add("show"); } else { el.classList.remove("show"); }
+  }
+
+  // —— 播放一段 ——
+  function playSeg(a,b,label){
+    if(a==null) return;
+    audio.currentTime=a;
+    state.stopAt=b||null;
+    state.stopLabel=label||"";
+    setSegTag(label?("▶ "+label+" "+fmt(a)+"–"+fmt(b)):"");
+    audio.play();
+  }
+  audio.addEventListener("timeupdate", ()=>{
+    if(state.stopAt!=null && audio.currentTime>=state.stopAt-0.03){
+      audio.pause();
+      state.stopAt=null;
+      setSegTag(state.stopLabel+" ✓ 播完");
+      setTimeout(()=>setSegTag(""), 2500);
+    }
+  });
+
+  // —— 套次加载 ——
+  function loadSet(i){
+    state.si=i;
+    [...tabs.children].forEach((b,k)=>b.classList.toggle("on",k===i));
+    const s=D.sets[i];
+    audio.src=s.mp3; audio.load();
+    state.picked={}; state.stopAt=null; setSegTag("");
+    $("#tCur").textContent="0:00"; $("#tDur").textContent="0:00";
+    renderQuestions(s);
+    renderTranscript(s);
+  }
+
+  // —— 题目区 ——
+  function renderQuestions(s){
+    const box=$("#colQ"); box.innerHTML="";
+    s.pieces.forEach((p,pi)=>{
+      const h=document.createElement("div");
+      h.className="grp";
+      h.textContent = "Section "+p.sec+" · "+p.cn+"（"+p.nm+"）";
+      box.appendChild(h);
+      p.qs.forEach(q=>{
+        box.appendChild(qcard(s,p,q));
+      });
+    });
+  }
+
+  function qcard(s,p,q){
+    const c=document.createElement("div");
+    c.className="qcard"; c.id="q-"+q.n;
+    const m=(q.note&&q.note[0]||{}).k||"";
+    const typeChip = q.note && q.note[0] ? (q.note.find(n=>n.k.startsWith("位置"))||{}).k : "";
+    c.innerHTML = `
+      <div class="qhead">
+        <span class="qnum">Q${q.n}</span>
+        ${(q.note||[]).filter(n=>n.k.startsWith("位置")||n.k.startsWith("正确项改写")).map(n=>`<span class="chip k">${n.k}</span>`).join("")}
+        ${q.evSrc&&q.evSrc!=="marker"?`<span class="chip">证据句定位:${q.evSrc==="interp"?"相邻题内插":"按位置估"}</span>`:""}
+      </div>
+      <div class="stem"><div class="en">${esc(q.se)}</div><div class="zh">${esc(q.sz)}</div></div>
+      <div class="opts"></div>
+      <div class="qbtns">
+        <button class="reveal">看答案 · 解析 · 方法</button>
+        ${q.seg?`<button class="pmini" data-a="${q.seg[0]}" data-b="${q.seg[1]}" data-lbl="本题证据句">▶ 证据句 ${fmt(q.seg[0])}</button>`:""}
+        ${q.read?`<button class="pmini" data-a="${q.read[0]}" data-b="${q.read[1]}" data-lbl="题干朗读">▶ 题干朗读 ${fmt(q.read[0])}</button>`:""}
+      </div>
+      <div class="ansbox">
+        <div class="ansline">答案 ${q.ans}${q.ans?"":""}</div>
+        <div class="ana">${esc(q.ana)}</div>
+        <div class="method">
+          <div class="mt">按我们的方法怎么破</div>
+          ${(q.note||[]).map(n=>`<div class="mrow"><div class="mk">${esc(n.k)}</div><div class="mv">${esc(n.v)}</div></div>`).join("")}
+          ${q.ev?`<div class="evline"><b>答案句(原文)</b>:${esc(q.ev)} <button class="pmini" data-a="${q.seg?q.seg[0]:""}" data-b="${q.seg?q.seg[1]:""}" data-lbl="答案句">▶ 听这句</button></div>`:""}
+        </div>
+      </div>`;
+    const obox=c.querySelector(".opts");
+    ["A","B","C","D"].forEach(L=>{
+      const o=q.op[L]||""; const os=q.oseg&&q.oseg[L];
+      const row=document.createElement("div");
+      row.className="opt"; row.dataset.letter=L;
+      const en=(q.opEn&&q.opEn[L])||"";
+      row.innerHTML=`<div class="lt">${L}</div><div class="tx">${en?`<div class="en">${esc(en)}</div><div class="zh2">${esc(o)}</div>`:`<div class="en">${esc(o)}</div>`}</div>
+        <button class="pmini" title="${esc(os?os.l:"")}">${os&&os.seg?"▶":"▶"} ${esc(os?os.l:"本题段")}${os&&os.seg?" "+fmt(os.seg[0]):""}</button>`;
+      row.onclick=e=>{
+        if(e.target.classList.contains("pmini")) return;
+        const key=q.n; state.picked[key]=state.picked[key]===L?null:L;
+        [...obox.children].forEach(r=>r.classList.toggle("picked", r.dataset.letter===state.picked[key]));
+        c.classList.add("revealed");
+        markResult(c,q);
+      };
+      row.querySelector(".pmini").onclick=e=>{
+        e.stopPropagation();
+        if(os&&os.seg) playSeg(os.seg[0],os.seg[1],`Q${q.n}·${L} ${os.l}`);
+      };
+      obox.appendChild(row);
+    });
+    c.querySelector(".reveal").onclick=()=>{ c.classList.add("revealed"); markResult(c,q); };
+    c.querySelectorAll(".qbtns .pmini").forEach(b=>{
+      b.onclick=()=>playSeg(parseFloat(b.dataset.a),parseFloat(b.dataset.b),b.dataset.lbl);
+    });
+    c.querySelectorAll(".evline .pmini").forEach(b=>{
+      b.onclick=()=>{ if(b.dataset.a) playSeg(parseFloat(b.dataset.a),parseFloat(b.dataset.b),b.dataset.lbl); };
+    });
+    return c;
+  }
+
+  function markResult(card,q){
+    if(!q.ans) return;
+    card.querySelectorAll(".opt").forEach(r=>{
+      const L=r.dataset.letter;
+      r.classList.toggle("correct", L===q.ans);
+      r.classList.toggle("wrong", !!state.picked[q.n] && L===state.picked[q.n] && L!==q.ans);
+    });
+  }
+
+  // —— 原文区 ——
+  function renderTranscript(s){
+    const box=$("#colT"); box.innerHTML="";
+    box.insertAdjacentHTML("beforeend",
+      `<div class="hint">点句子 = 从这句开始放;播放时正在读的句子标红。<span style="color:#a08a00">黄底 Q 徽章</span>=该句是某题答案句。</div>`);
+    s.pieces.forEach((p,pi)=>{
+      const h=document.createElement("div");
+      h.className="piece-h";
+      h.innerHTML=`${p.cn}<span class="sec">Section ${p.sec} · ${p.nm}</span>`;
+      box.appendChild(h);
+      p.sents.forEach((st,si)=>{
+        const d=document.createElement("div");
+        d.className="sent"; d.dataset.pi=pi; d.dataset.si=si;
+        d.dataset.s=st.s; d.dataset.e=st.e;
+        const badges=(st.q||[]).map(n=>`<span class="qbadge" data-q="${n}">Q${n}</span>`).join("");
+        d.innerHTML=`<span class="sp">${st.sp?st.sp+":":""}</span>${esc(st.t)}${badges}`;
+        d.onclick=e=>{
+          const qb=e.target.closest(".qbadge");
+          if(qb){ const el=document.getElementById("q-"+qb.dataset.q); if(el){ el.scrollIntoView({behavior:"smooth",block:"center"}); el.classList.add("flash"); setTimeout(()=>el.classList.remove("flash"),1300);} return; }
+          playSeg(st.s,(st.e||st.s+2)+0.1,"原文句");
+        };
+        box.appendChild(d);
+      });
+      // 题干朗读行(音频念题干的位置,跟读时同样标红)
+      (p.reads||[]).forEach(r=>{
+        const d=document.createElement("div");
+        if(r.k==="qhead"){
+          d.className="sent qhead";
+          d.dataset.s=r.s; d.dataset.e=r.e;
+          d.textContent=r.t;
+        }else{
+          d.className="sent qread";
+          d.dataset.s=r.s; d.dataset.e=r.e;
+          d.innerHTML=`<span class="rq">Q${r.n} 题干朗读${r.est?"·估位":""}</span>${esc(r.t)}`;
+        }
+        d.onclick=()=>{ if(r.s!=null) playSeg(r.s,(r.e||r.s+5)+0.15,`Q${r.n||""} 题干朗读`); };
+        box.appendChild(d);
+      });
+    });
+  }
+
+  // —— 播放头 & 高亮 ——
+  let curSentEl=null;
+  function tick(){
+    if(audio.duration && !state.dragging){
+      const r=audio.currentTime/audio.duration;
+      const seek=$("#seek");
+      if(document.activeElement!==seek) seek.value=Math.round(r*1000);
+      $("#tCur").textContent=fmt(audio.currentTime);
+      $("#tDur").textContent=fmt(audio.duration);
+      // 高亮当前句
+      const t=audio.currentTime;
+      let best=null;
+      const els=document.querySelectorAll("#colT .sent");
+      for(const el of els){
+        const s=parseFloat(el.dataset.s), e=parseFloat(el.dataset.e);
+        if(s<=t && t<e){ best=el; break; }
+        if(s>t) break;
+      }
+      if(best!==curSentEl){
+        if(curSentEl) curSentEl.classList.remove("now");
+        if(best){ best.classList.add("now");
+          if(state.follow) best.scrollIntoView({block:"center",behavior:"smooth"});
+        }
+        curSentEl=best;
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+
+  document.addEventListener("keydown", e=>{
+    if(e.target.tagName==="INPUT"||e.target.tagName==="SELECT") return;
+    if(e.code==="Space"){ e.preventDefault(); $("#btnPlay").click(); }
+    if(e.code==="ArrowRight"){ audio.currentTime=Math.min(audio.duration||0,audio.currentTime+5); }
+    if(e.code==="ArrowLeft"){ audio.currentTime=Math.max(0,audio.currentTime-5); }
+    if(e.key==="Escape") $("#modal").classList.remove("show");
+  });
+
+  function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+  function renderMethodCard(mc){
+    return `<p><b>${esc(mc.one_liner)}</b></p>
+      <h3>四条规律(全量 12 套 300 题)</h3><ul>${mc.rules.map(r=>`<li>${esc(r)}</li>`).join("")}</ul>
+      <h3>考场三步排查(口诀:没听过的划掉 → 听过的核关系 → 最后对槽位)</h3><ul>${mc.steps.map(r=>`<li>${esc(r)}</li>`).join("")}</ul>
+      <h3>预读填 6 槽</h3><p>${esc(mc.slots)}</p>
+      <h3>不要做的</h3><p>${esc(mc.dont)}</p>`;
+  }
+
+  loadSet(0);
+})();
+</script>
+</body>
+</html>
