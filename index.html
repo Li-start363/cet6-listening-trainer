@@ -43,13 +43,15 @@
   .sent:hover{background:#f1f0ec}
   .sent.now{background:var(--red-bg);color:var(--red);font-weight:600;box-shadow:inset 0 0 0 1px var(--red-line)}
   .sent .sp{color:var(--sub);font-size:11.5px;margin-right:4px}
-  .qbadge{display:inline-block;font-size:10.5px;color:var(--blue);border:1px solid #c3d3f5;background:#eef3ff;border-radius:8px;padding:0 5px;margin-left:4px;cursor:pointer;vertical-align:1px}
+  .qbadge{display:none;font-size:10.5px;color:var(--blue);border:1px solid #c3d3f5;background:#eef3ff;border-radius:8px;padding:0 5px;margin-left:4px;cursor:pointer;vertical-align:1px}
+  .qbadge.revealed{display:inline-block}
   .qcard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 14px}
   .qhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}
   .qnum{font-weight:700;font-size:15px}
   .chip{font-size:11.5px;border:1px solid var(--line);border-radius:10px;padding:1px 8px;color:var(--sub)}
   .chip.k{border-color:#c8d6c2;background:#f2f7ef;color:#2c6b2f}
-  .stem{margin:2px 0 2px}
+  .stem{display:none;margin:2px 0 2px}
+  .qcard.revealed .stem{display:block}
   .stem .en{font-size:14.5px}
   .stem .zh{color:var(--sub);font-size:13px}
   .opts{margin:8px 0 4px}
@@ -64,15 +66,19 @@
   .opt .en{font-size:14px}
   .opt .zh2{display:none;color:var(--sub);font-size:12.5px;margin-top:1px}
   .qcard.revealed .opt .zh2{display:block}
-  .sent.qread{background:#f6f4ee;border-left:3px solid #d9c9a3;margin:2px 0}
+  .sent.qread{display:none;background:#f6f4ee;border-left:3px solid #d9c9a3;margin:2px 0}
+  .sent.qread.revealed{display:block}
   .sent.qread.now{background:var(--red-bg)}
   .sent.qhead{color:var(--sub);font-style:italic;font-size:12.5px}
   .rq{font-size:10.5px;color:#7a4a00;border:1px solid #e3d5b5;background:#fbf6ea;border-radius:8px;padding:0 5px;margin-right:5px;cursor:pointer}
   .pmini{flex:none;border:1px solid var(--line);background:#fff;border-radius:7px;font-size:11px;padding:1px 7px;cursor:pointer;color:var(--sub);margin-top:1px;white-space:nowrap}
   .pmini:hover{border-color:var(--ink);color:var(--ink)}
+  .opt-loc .loc-after{display:none}
+  .qcard.revealed .opt-loc .loc-before{display:none}
+  .qcard.revealed .opt-loc .loc-after{display:inline}
   .qbtns{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 2px}
   .reveal{border:1px solid var(--ink);background:#fff;border-radius:8px;padding:3px 12px;font-size:12.5px;cursor:pointer}
-  .reveal:hover{background:var(--ink);color:#fff}
+  .reveal:hover,.reveal[aria-expanded="true"]{background:var(--ink);color:#fff}
   .ansbox{display:none;margin-top:8px;border-top:1px dashed var(--line);padding-top:8px}
   .qcard.revealed .ansbox{display:block}
   .ansline{font-size:13.5px;font-weight:700;color:var(--red);margin-bottom:4px}
@@ -141,11 +147,11 @@
 <footer>
   用法:双击 index.html 即可用;若个别浏览器限制本地音频跳转,在本目录跑 <b>python3 serve.py</b> 再打开 http://127.0.0.1:8611/ 。
   快捷键:空格=播放/暂停,←→=快退/快进 5 秒,Esc=关弹窗。
-  预读标记:点题干/选项里的单词即标红(再点取消;切换套次保留,刷新页面清空);要选答案点选项字母 A/B/C/D。
+  预读标记:点题干/选项里的单词即标红(再点取消;切换套次保留,刷新页面清空);要选答案点选项字母 A/B/C/D。题干默认隐藏,先听音频作答,点「看答案」后才显示题干、答案和解析;再点可收起。
   数据来源:真题 PDF 经 OCR 抽取的原文/题干选项/答案/解析 + 《听力方法卡 2026-11-30》逐题表;
   音频时间轴由 whisper 词级时间戳与原文 5-gram 锚点对齐得到(证据句时间抽查与音频一致)。
   ⚠️ 时间轴为自动对齐结果,个别句子可能有 ±1 秒漂移;选项级 ▶ 的四种定位精度见按钮文字(答案句 / 陷阱词出处句·出处句 / 录音未提及 / 本题段核对)。
-  ⚠️ 选项英文是**按中文解析回译**的(原解析书只给中文选项,原卷英文选项不在本地材料里),用于预读练手;中文原选项在点「看答案」后显示。
+  ⚠️ 选项英文是**按中文解析回译**的(原解析书只给中文选项,原卷英文选项不在本地材料里),用于预读练手;中文原选项在点「看答案」后显示,再点「收起答案」可重新隐藏。
 </footer>
 
 <script src="data.js"></script>
@@ -156,6 +162,7 @@
   const fmt = t => { t=Math.max(0,Math.floor(t||0)); const m=Math.floor(t/60), s=t%60; return m+":"+String(s).padStart(2,"0"); };
 
   const state = { si:0, stopAt:null, stopLabel:"", follow:true, picked:{}, dragging:false, marked:new Set() };
+  const questionByCard = new WeakMap();
   const audio = new Audio();
   audio.preload = "metadata";
   window.__au = audio;  // 供调试/自动化检查
@@ -181,8 +188,30 @@
     state.follow=!state.follow;
     $("#btnFollow").textContent = "跟随滚动:"+(state.follow?"开":"关");
   };
+  function updateRevealAllButton(){
+    const cards=[...document.querySelectorAll(".qcard")];
+    const allRevealed=cards.length>0 && cards.every(c=>c.classList.contains("revealed"));
+    $("#btnRevealAll").textContent=allRevealed?"全收答案":"全显答案";
+  }
+  function setRevealed(card,revealed){
+    card.classList.toggle("revealed",revealed);
+    const btn=card.querySelector(".reveal");
+    if(btn){
+      btn.textContent=revealed?"收起答案 · 题干 · 解析 · 方法":"看答案 · 题干 · 解析 · 方法";
+      btn.setAttribute("aria-expanded",String(revealed));
+    }
+    const q=questionByCard.get(card);
+    if(q){
+      document.querySelectorAll(`#colT .qbadge[data-q="${q.n}"], #colT .qread[data-q="${q.n}"]`)
+        .forEach(el=>el.classList.toggle("revealed",revealed));
+      markResult(card,q);
+    }
+    updateRevealAllButton();
+  }
   $("#btnRevealAll").onclick = ()=>{
-    document.querySelectorAll(".qcard").forEach(c=>c.classList.add("revealed"));
+    const cards=[...document.querySelectorAll(".qcard")];
+    const reveal=!(cards.length>0 && cards.every(c=>c.classList.contains("revealed")));
+    cards.forEach(c=>setRevealed(c,reveal));
   };
   $("#rate").onchange = e => audio.playbackRate = parseFloat(e.target.value);
   $("#btnPlay").onclick = ()=>{
@@ -269,11 +298,11 @@
       <div class="stem"><div class="en">${esc(q.se)}</div><div class="zh">${esc(q.sz)}</div></div>
       <div class="opts"></div>
       <div class="qbtns">
-        <button class="reveal">看答案 · 解析 · 方法</button>
+        <button class="reveal" type="button" aria-expanded="false" aria-controls="ans-q-${q.n}">看答案 · 题干 · 解析 · 方法</button>
         ${q.seg?`<button class="pmini" data-a="${q.seg[0]}" data-b="${q.seg[1]}" data-lbl="本题证据句">▶ 证据句 ${fmt(q.seg[0])}</button>`:""}
         ${q.read?`<button class="pmini" data-a="${q.read[0]}" data-b="${q.read[1]}" data-lbl="题干朗读">▶ 题干朗读 ${fmt(q.read[0])}</button>`:""}
       </div>
-      <div class="ansbox">
+      <div class="ansbox" id="ans-q-${q.n}">
         <div class="ansline">答案 ${q.ans}${q.ans?"":""}</div>
         <div class="ana">${esc(q.ana)}</div>
         <div class="method">
@@ -282,6 +311,7 @@
           ${q.ev?`<div class="evline"><b>答案句(原文)</b>:${esc(q.ev)} <button class="pmini" data-a="${q.seg?q.seg[0]:""}" data-b="${q.seg?q.seg[1]:""}" data-lbl="答案句">▶ 听这句</button></div>`:""}
         </div>
       </div>`;
+    questionByCard.set(c,q);
     const obox=c.querySelector(".opts");
     makeMarkable(c.querySelector(".stem .en"), state.si+":"+q.n+":stem");
     ["A","B","C","D"].forEach(L=>{
@@ -290,14 +320,13 @@
       row.className="opt"; row.dataset.letter=L;
       const en=(q.opEn&&q.opEn[L])||"";
       row.innerHTML=`<div class="lt">${L}</div><div class="tx">${en?`<div class="en">${esc(en)}</div><div class="zh2">${esc(o)}</div>`:`<div class="en">${esc(o)}</div>`}</div>
-        <button class="pmini" title="${esc(os?os.l:"")}">${os&&os.seg?"▶":"▶"} ${esc(os?os.l:"本题段")}${os&&os.seg?" "+fmt(os.seg[0]):""}</button>`;
+        <button class="pmini opt-loc" title="播放该选项相关音频"><span class="loc-before">▶ 听选项</span><span class="loc-after">▶ ${esc(os?os.l:"本题段")}${os&&os.seg?" "+fmt(os.seg[0]):""}</span></button>`;
       row.querySelector(".lt").title = "点这里选答案";
       row.onclick=e=>{
         if(e.target.classList.contains("pmini")) return;
         if(!e.target.closest(".lt")) return;
         const key=q.n; state.picked[key]=state.picked[key]===L?null:L;
         [...obox.children].forEach(r=>r.classList.toggle("picked", r.dataset.letter===state.picked[key]));
-        c.classList.add("revealed");
         markResult(c,q);
       };
       row.querySelector(".pmini").onclick=e=>{
@@ -307,7 +336,7 @@
       makeMarkable(row.querySelector(".en"), state.si+":"+q.n+":"+L);
       obox.appendChild(row);
     });
-    c.querySelector(".reveal").onclick=()=>{ c.classList.add("revealed"); markResult(c,q); };
+    c.querySelector(".reveal").onclick=()=>setRevealed(c,!c.classList.contains("revealed"));
     c.querySelectorAll(".qbtns .pmini").forEach(b=>{
       b.onclick=()=>playSeg(parseFloat(b.dataset.a),parseFloat(b.dataset.b),b.dataset.lbl);
     });
@@ -319,10 +348,11 @@
 
   function markResult(card,q){
     if(!q.ans) return;
+    const revealed=card.classList.contains("revealed");
     card.querySelectorAll(".opt").forEach(r=>{
       const L=r.dataset.letter;
-      r.classList.toggle("correct", L===q.ans);
-      r.classList.toggle("wrong", !!state.picked[q.n] && L===state.picked[q.n] && L!==q.ans);
+      r.classList.toggle("correct", revealed && L===q.ans);
+      r.classList.toggle("wrong", revealed && !!state.picked[q.n] && L===state.picked[q.n] && L!==q.ans);
     });
   }
 
@@ -330,7 +360,7 @@
   function renderTranscript(s){
     const box=$("#colT"); box.innerHTML="";
     box.insertAdjacentHTML("beforeend",
-      `<div class="hint">点句子/题干行 = 从该处起连续播放;播放时正在读的句子标红。<span style="color:#a08a00">黄底 Q 徽章</span>=该句是某题答案句。</div>`);
+      `<div class="hint">点句子/题干行 = 从该处起连续播放;播放时正在读的句子标红。<span style="color:#a08a00">黄底 Q 徽章</span>=该句是某题答案句(点「看答案」后显示)。</div>`);
     s.pieces.forEach((p,pi)=>{
       const h=document.createElement("div");
       h.className="piece-h";
@@ -358,6 +388,7 @@
           d.textContent=r.t;
         }else{
           d.className="sent qread";
+          d.dataset.q=r.n;
           d.dataset.s=r.s; d.dataset.e=r.e;
           d.innerHTML=`<span class="rq">Q${r.n} 题干朗读${r.est?"·估位":""}</span>${esc(r.t)}`;
         }
